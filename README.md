@@ -6,7 +6,17 @@
 
 **Which devices changed since the last approved configuration?** Back up running configs from Cisco IOS and Huawei VRP, compare each device with its golden file, check independent policy rules, and track new, changed and resolved incidents.
 
-A time server changes on one switch. The audit finds the exact line, keeps a private copy of the captured config and gives your scheduler a distinct exit code for drift.
+[Download the offline demo](https://github.com/najeebulhussan/netdevops-config-auditor/releases/download/v0.2.0/fleet-demo.html) · [Mobile view](docs/mobile.png) · [Operator guide](docs/operations.md) · [Upgrade notes](CHANGELOG.md)
+
+![Synthetic audit of 12 devices, with two configuration changes, three failed checks and one capture error](docs/fleet-audit.png)
+
+### What needs attention?
+
+- **A changed setting.** A Huawei switch points to a different time server. The private diff shows the exact replacement.
+- **A bad baseline.** An approved Cisco file still enables debug logging. The independent policy flags it even when nothing changed.
+- **A failed capture.** A truncated response becomes an error. It cannot silently count as compliant or replace a good backup.
+
+The first case produces this diff.
 
 ```diff
 -ntp-service unicast-server 192.0.2.123
@@ -15,7 +25,7 @@ A time server changes on one switch. The audit finds the exact line, keeps a pri
 
 ## Try it offline
 
-Python 3.11 or newer is enough for the demo. No credentials, SSH sessions or notifications are involved.
+Python 3.11 or newer is enough for the demo. No credentials, SSH sessions or notification destinations are needed. If you only want the report, download the HTML demo above and open it locally.
 
 ```sh
 git clone https://github.com/najeebulhussan/netdevops-config-auditor.git
@@ -59,7 +69,7 @@ Protect a separate recovery copy of the key. Verify a run with `net-audit verify
 
 ```sh
 net-audit audit -i /srv/nca/inventory.toml --live -o /srv/nca/runs \
-  --notify webhook --notify telegram --json
+  --golden-run "$RUN" --notify webhook --notify telegram --json
 ```
 
 | Component | Responsibility |
