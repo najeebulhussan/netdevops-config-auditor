@@ -31,12 +31,12 @@ jobs:
         run: python -m pip install ".[live,dev]"
       - name: Check formatting and lint
         run: |
-          ruff format --check src tests
-          ruff check src tests
+          ruff format --check src tests packaging
+          ruff check src tests packaging
       - name: Prepare an isolated offline browser
         if: matrix.python == '3.12'
         run: |
-          python -m pip install playwright
+          python -m pip install playwright ".[desktop]"
           python -m playwright install --only-shell chromium
           echo "NCA_BROWSER_TEST=1" >> "$GITHUB_ENV"
           echo "NCA_SCREENSHOTS=preview" >> "$GITHUB_ENV"
@@ -44,6 +44,7 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Test the installed command
         run: |
+          net-audit doctor -i examples/inventory.toml --offline examples/running --policy examples/policy.toml
           net-audit audit -i examples/inventory.toml --offline examples/golden
           net-audit verify runs/*
       - name: Exercise Ansible with synthetic drift
@@ -74,9 +75,40 @@ jobs:
             preview/
           retention-days: 14
 
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - name: Install desktop, SSH drivers and packager
+        run: python -m pip install ".[desktop,live]" "pyinstaller>=6.12,<7"
+      - name: Test desktop and readiness checks
+        run: |
+          python -m unittest discover -s tests -p "test_desktop.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p "test_doctor.py" -v
+      - name: Build, extract and exercise portable executable
+        run: python packaging/build_windows.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-portable
+          path: windows/NetAudit-Windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
   release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_version != ''
-    needs: test
+    needs: [test, windows]
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -85,6 +117,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: net-audit-build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-portable
+          path: dist
       - name: Validate version, checksums and demo assets
         env:
           VERSION: ${{ inputs.release_version }}
@@ -93,9 +129,10 @@ jobs:
           test -s "dist/netdevops_config_auditor-$VERSION-py3-none-any.whl"
           test -s "dist/netdevops_config_auditor-$VERSION.tar.gz"
           test -s preview/fleet-demo.html
+          test -s dist/NetAudit-Windows-x64.zip
           (cd dist && sha256sum --check SHA256SUMS)
           cp preview/fleet-demo.html dist/
-          (cd dist && sha256sum fleet-demo.html >> SHA256SUMS)
+          (cd dist && sha256sum fleet-demo.html NetAudit-Windows-x64.zip >> SHA256SUMS)
       - name: Publish only the packages tested in this run
         env:
           VERSION: ${{ inputs.release_version }}
@@ -103,5 +140,5 @@ jobs:
         run: |
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "NetDevOps Config Auditor v$VERSION" \
-            --notes "Download fleet-demo.html for a self-contained synthetic report. Install the wheel with Python 3.11 or newer and run \`net-audit demo\`. Review the [upgrade notes](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/CHANGELOG.md) and [operator guide](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/operations.md) before live collection. Hardware and external destinations require validation in your own lab." \
-            dist/*.whl dist/*.tar.gz dist/fleet-demo.html dist/SHA256SUMS
+            --notes "For Windows x64, verify the ZIP against SHA256SUMS, extract the entire folder and open NetAudit.exe. The portable build is unsigned. Start with the [desktop guide](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/desktop.md). Download fleet-demo.html for a self-contained synthetic report. Install the wheel with Python 3.11 or newer and run \`net-audit demo\`. Review the [upgrade notes](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/CHANGELOG.md) and [operator guide](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/operations.md) before live collection. Hardware and external destinations require validation in your own lab." \
+            dist/*.zip dist/*.whl dist/*.tar.gz dist/fleet-demo.html dist/SHA256SUMS

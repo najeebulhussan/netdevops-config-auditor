@@ -8,7 +8,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import archive, crypto, demo, engine, history, report
+from . import __version__, archive, crypto, demo, doctor, engine, history, report
 from .inventory import AuditError
 
 
@@ -26,7 +26,7 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         prog="net-audit", description="Cisco IOS and Huawei VRP configuration auditor"
     )
-    root.add_argument("--version", action="version", version="%(prog)s 0.2.0")
+    root.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     key = argparse.ArgumentParser(add_help=False)
     key.add_argument(
         "--key-file",
@@ -36,6 +36,7 @@ def parser() -> argparse.ArgumentParser:
     )
     subs = root.add_subparsers(dest="mode", required=True)
     for mode, help_text in (
+        ("doctor", "Check local readiness without SSH, writes or alert delivery"),
         ("backup", "Collect without a baseline"),
         ("audit", "Back up and compare with golden files"),
     ):
@@ -63,7 +64,11 @@ def parser() -> argparse.ArgumentParser:
             default=24,
             help="Repeat unchanged alerts after this interval (default 24)",
         )
-        if mode == "audit":
+        if mode == "doctor":
+            cmd.add_argument(
+                "--for-backup", action="store_true", help="Skip golden baseline checks"
+            )
+        if mode != "backup":
             cmd.add_argument("--policy", type=Path, help="TOML policy controls")
             golden = cmd.add_mutually_exclusive_group()
             golden.add_argument("--golden-run", type=Path, help="Explicitly approved encrypted run")
@@ -132,6 +137,10 @@ def main(argv: list[str] | None = None) -> int:
             logger.addHandler(logging.NullHandler())
         logger.propagate = False
     try:
+        if args.mode == "doctor":
+            result = doctor.check(args)
+            print(json.dumps(result) if args.json else doctor.format_checks(result))
+            return result["exit_code"]
         if args.mode == "demo":
             print(demo.demonstrate(args.output))
             return 0

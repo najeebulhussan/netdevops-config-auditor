@@ -31,6 +31,10 @@ def inventory(path: Path) -> list[Device]:
             data = tomllib.load(stream)
     except (OSError, ValueError, RecursionError) as exc:
         raise AuditError("Cannot read inventory. Check TOML syntax and file access.") from exc
+    return validate(data)
+
+
+def validate(data: dict) -> list[Device]:
     if set(data) != {"devices"} or not isinstance(data["devices"], list) or not data["devices"]:
         raise AuditError("Expected a non-empty list of [[devices]] entries.")
     names = set()

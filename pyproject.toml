@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netdevops-config-auditor"
-version = "0.2.0"
+version = "0.3.0"
 description = "Back up Cisco IOS and Huawei VRP configurations and detect drift against approved baselines."
 requires-python = ">=3.11"
 readme = "README.md"
@@ -17,10 +17,14 @@ keywords = ["netdevops", "netmiko", "napalm", "ansible", "configuration-drift"]
 secure = ["cryptography>=44,<53"]
 live = ["cryptography>=44,<53", "netmiko>=4.5,<5", "napalm>=5.1,<6"]
 ansible = ["ansible-core>=2.18,<2.22"]
+desktop = ["PySide6-Essentials>=6.8,<7","cryptography>=44,<53"]
 dev = ["ruff>=0.11,<1"]
 
 [project.scripts]
 net-audit = "netdevops_config_auditor.cli:main"
+
+[project.gui-scripts]
+net-audit-desktop = "netdevops_config_auditor.desktop:main"
 
 [project.urls]
 Repository = "https://github.com/najeebulhussan/netdevops-config-auditor"

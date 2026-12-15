@@ -141,3 +141,22 @@ class Ledger:
                 "DELETE FROM deliveries WHERE scope=? AND device=? AND destination=?",
                 (scope, name, destination),
             )
+
+
+def runs(output: Path) -> list[dict]:
+    """Return bounded, aggregate observations for the desktop history view."""
+    path = location(output)
+    if not path.is_file() or path.is_symlink() or path.parent.is_symlink():
+        raise AuditError("No local history found. Run an audit or choose another directory.")
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        query = """SELECT run_id, observed, mode, source, COUNT(*) devices,
+            SUM(status IN ('error','drift','violation')) issues
+            FROM events GROUP BY run_id ORDER BY MAX(id) DESC LIMIT 100"""
+        return [
+            dict(row)
+            for row in conn.execute(query)
+            if isinstance(row["run_id"], str)
+            and row["run_id"].isascii()
+            and row["run_id"].replace("-", "").isalnum()
+        ]

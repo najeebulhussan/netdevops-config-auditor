@@ -14,16 +14,21 @@ class NoRedirects(HTTPRedirectHandler):
         return None
 
 
-def _post(url: str, body: dict, *, telegram: bool = False) -> None:
+def validate_endpoint(url: str) -> None:
     parsed = urlsplit(url)
     if (
         parsed.scheme != "https"
         or not parsed.hostname
         or parsed.username is not None
+        or parsed.port == 0
         or parsed.fragment
         or any(ch.isspace() for ch in url)
     ):
         raise ValueError("Invalid HTTPS endpoint")
+
+
+def _post(url: str, body: dict, *, telegram: bool = False) -> None:
+    validate_endpoint(url)
     request = Request(
         url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
     )

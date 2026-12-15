@@ -33,3 +33,6 @@ checksums.json
 *.sqlite3*
 *.nca-key
 preview/
+
+windows/
+*.spec

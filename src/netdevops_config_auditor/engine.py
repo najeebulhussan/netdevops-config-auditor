@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -96,8 +96,20 @@ def _device(device: Device, config: Settings) -> dict:
     return result
 
 
-def run(args) -> dict:
+def select_devices(args) -> list[Device]:
     devices = inventory(args.inventory)
+    if args.device:
+        selected = set(args.device)
+        devices = [d for d in devices if d.name in selected]
+        if len(devices) != len(selected):
+            raise AuditError("Unknown --device alias. Check the inventory.")
+    return devices
+
+
+def run(args, progress=None, *, approved_devices=None) -> dict:
+    devices = select_devices(args)
+    if approved_devices is not None and devices != approved_devices:
+        raise AuditError("The inventory changed after review. Check the setup again.")
     key = load_key(args.key_file)
     if key and args.allow_plaintext:
         raise AuditError("Choose a key or --allow-plaintext, never both.")
@@ -112,11 +124,6 @@ def run(args) -> dict:
         if args.golden_run
         else (args.golden or args.inventory.parent / "golden")
     )
-    if args.device:
-        selected = set(args.device)
-        devices = [d for d in devices if d.name in selected]
-        if len(devices) != len(selected):
-            raise AuditError("Unknown --device alias. Check the inventory.")
     with history.transaction(args.output) as ledger:
         start = datetime.now(UTC).isoformat(timespec="seconds")
         directory = archive.new_run(args.output)
@@ -132,7 +139,14 @@ def run(args) -> dict:
             rules,
         )
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
-            results = list(pool.map(lambda device: _device(device, config), devices))
+            jobs = {pool.submit(_device, device, config): device.name for device in devices}
+            completed = {}
+            for job in as_completed(jobs):
+                name = jobs[job]
+                completed[name] = job.result()
+                if progress:
+                    progress(len(completed), len(jobs), name)
+            results = [completed[device.name] for device in devices]
         counts = {
             status: sum(row["status"] == status for row in results)
             for status in ("compliant", "backed_up", "drift", "violation", "error")
