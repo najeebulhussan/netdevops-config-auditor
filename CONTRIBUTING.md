@@ -15,3 +15,14 @@ The SSH tests open ephemeral listeners on IPv4 loopback. They generate fresh hos
 Before proposing a new platform, add a minimal synthetic capture, a recognized end marker, and a loopback test of the command allowlist and host-key rejection. Keep configuration changes and interactive confirmations out of collectors. For a normalization rule, demonstrate both the ignored metadata and a real change that must still produce drift.
 
 Use documentation addresses and fictional names in all fixtures. Check the staged file list before committing. Avoid production data even if you think the secrets are masked.
+
+## Browser and release checks
+
+Install Playwright with `python -m pip install playwright` in the test environment to enable the report regression test.
+
+```sh
+python -m playwright install --only-shell chromium
+NCA_BROWSER_TEST=1 python -m unittest discover -s tests -p test_dashboard.py
+```
+
+The test uses a generated offline fixture and exercises filters, expansion, keyboard input, mobile widths and CSV download. CI runs it on Python 3.12. The package job builds a wheel and source distribution, validates both with Twine and runs the demo from a clean wheel-only environment.

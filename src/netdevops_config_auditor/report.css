@@ -91,7 +91,9 @@ footer{padding-inline:0;flex-wrap:wrap;gap:8px;margin:5px 0 32px;overflow-wrap:a
  .expand{max-width:160px}
 }
 @media(max-width:780px){
- .brand span,.meta span,thead,.bottom span:last-child{display:none}
+ .brand span,thead,.bottom span:last-child{display:none}
+ .meta{flex-direction:column;gap:1px;align-items:flex-end;font-size:12px}
+ .meta span{border:0}
  .wrap{width:94%}
  .heading{margin:24px 0 16px;flex-wrap:wrap}
  h1{font-size:26px}
@@ -103,8 +105,8 @@ footer{padding-inline:0;flex-wrap:wrap;gap:8px;margin:5px 0 32px;overflow-wrap:a
  .ring{width:52px;padding:5px}.ring b{font-size:12px}
  .metric,.pass{padding-inline:14px}
  strong{font-size:23px}
- nav{padding:0 12px;gap:14px}
- nav button{font-size:13px}
+ nav{display:grid;grid-template-columns:1fr 1fr;padding:4px 10px;gap:2px}
+ nav button{font-size:13px;justify-content:space-between;padding:10px 6px}
  table,tbody,.detail,.detail td{display:block}
  .device{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:18px;border-bottom:1px solid var(--line)}
  .device td,.device th{border:0;padding:0;font-size:13px}

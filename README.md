@@ -73,15 +73,15 @@ No remediation commands are included. Test the account and firmware on a lab dev
 
 ## Read the results
 
-Every `backup` or `audit` run uses a unique UTC-stamped directory. `--offline DIR` reads saved files. `--live` enables SSH. You must choose one source.
+Every `backup` or `audit` run uses a unique UTC-stamped directory. `--offline DIR` reads saved files. `--replay-run DIR` verifies and replays an encrypted run. `--live` enables SSH. You must choose one source.
 
 | File | Contents |
 | --- | --- |
-| `backups/<device>.cfg` | Validated text returned by the driver or replayed from disk |
-| `diffs/<device>.diff` | Unified diff from the golden file to the current config, only for changed devices |
+| `backups/<device>.cfg[.enc]` | Validated text returned by the driver or replayed from disk |
+| `diffs/<device>.diff[.enc]` | Unified diff from the golden file to the current config, only for changed devices |
 | `report.html` | Standalone fleet summary for operators |
 | `report.json` | Device status, counts, baseline hashes, alert outcomes and exit code |
-| `checksums.json` | SHA-256 of every other run file for `net-audit verify <run-directory>` |
+| `checksums.json` | File hashes and, for encrypted runs, an HMAC for `net-audit verify <run-directory>` |
 
 > [!WARNING]
 > Live backups and diffs require a key unless you explicitly opt into plaintext. File replay is plaintext by default. Reports and history contain device aliases and operational metadata. Keep the controller private. Alerts and summary reports omit configuration lines. See [Security](SECURITY.md).
@@ -91,6 +91,8 @@ Every `backup` or `audit` run uses a unique UTC-stamped directory. `--offline DI
 | `0` | All devices matched, backups completed, or verification passed |
 | `1` | Drift or policy violations with no operational errors |
 | `2` | Invalid input, device failure, missing baseline, storage failure, verification failure or unsuccessful alert delivery |
+
+Run `net-audit history --device core-02` to see recent changes. An unchanged finding generates a reminder after 24 hours by default. When the device passes again, each previously notified destination gets a resolution. Failed deliveries stay eligible for the next run.
 
 Errors take priority over drift. A device can have a successful backup and a missing baseline. Other devices still finish.
 

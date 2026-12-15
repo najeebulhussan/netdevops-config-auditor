@@ -26,9 +26,11 @@ class Dashboard(unittest.TestCase):
             page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
             page.goto(report.as_uri())
             self.assertEqual(page.locator("tbody:visible").count(), 12)
+            self.assertEqual(page.locator(".ring").inner_text(), "67%")
             if os.environ.get("NCA_SCREENSHOTS"):
                 preview = Path(os.environ["NCA_SCREENSHOTS"])
                 preview.mkdir(exist_ok=True)
+                (preview / "fleet-demo.html").write_bytes(report.read_bytes())
                 page.screenshot(path=preview / "dashboard.png")
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.screenshot(path=preview / "mobile.png")
@@ -53,5 +55,6 @@ class Dashboard(unittest.TestCase):
             for width in (370, 768, 830, 1280):
                 page.set_viewport_size({"width": width, "height": 780})
                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                self.assertTrue(page.locator("nav").evaluate("e => e.scrollWidth <= e.clientWidth"))
             self.assertEqual(errors, [])
             browser.close()

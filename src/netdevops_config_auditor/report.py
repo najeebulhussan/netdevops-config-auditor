@@ -7,6 +7,7 @@ from html import escape
 from importlib.resources import files
 
 from .history import ISSUES
+from .policy import SEVERITIES
 
 HINTS = {
     "invalid_capture": "Check the capture for paging, truncation and the platform end marker.",
@@ -47,6 +48,7 @@ def _device(row: dict, index: int) -> str:
     detail = [
         ("Backup", row["backup"]),
         ("Diff", row["diff"]),
+        ("Checks evaluated", str(row["checks"])),
         ("Failed controls", controls),
         ("Error", row["error"]),
         ("Current state since", row["since"]),
@@ -86,7 +88,7 @@ def html(report: dict) -> str:
     ok = counts["backed_up" if backup else "compliant"]
     total = len(devices)
     needs = total - ok
-    pct = int(100 * ok / total)
+    pct = 100 if ok == total else min(99, round(100 * ok / total))
     title = "Fleet backup" if backup else "Fleet audit"
     policy_count = sum(bool(r["violations"]) for r in devices)
     resolved = sum(r["transition"] == "resolved" for r in devices)
@@ -109,7 +111,9 @@ def html(report: dict) -> str:
         key=lambda d: (
             d["status"] not in ISSUES,
             d["status"] != "error",
-            not d["violations"],
+            SEVERITIES.index(d["violations"][0]["severity"])
+            if d["violations"]
+            else len(SEVERITIES),
             d["name"].casefold(),
         ),
     )

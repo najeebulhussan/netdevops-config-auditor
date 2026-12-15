@@ -1,4 +1,4 @@
-include SECURITY.md CONTRIBUTING.md
+include SECURITY.md CONTRIBUTING.md CHANGELOG.md
 recursive-include ansible *.yml
 recursive-include docs *.md
 include examples/inventory.toml examples/policy.toml
