@@ -6,9 +6,13 @@
 
 **Which devices changed since the last approved configuration?** Back up running configs from Cisco IOS and Huawei VRP, compare each device with its golden file, check independent policy rules, and track new, changed and resolved incidents.
 
-[Download the offline demo](https://github.com/najeebulhussan/netdevops-config-auditor/releases/download/v0.2.0/fleet-demo.html) · [Mobile view](docs/mobile.png) · [Operator guide](docs/operations.md) · [Upgrade notes](CHANGELOG.md)
+[Download Windows x64](https://github.com/najeebulhussan/netdevops-config-auditor/releases/latest/download/NetAudit-Windows-x64.zip) · [Desktop guide](docs/desktop.md) · [Offline HTML demo](https://github.com/najeebulhussan/netdevops-config-auditor/releases/latest/download/fleet-demo.html) · [Mobile view](docs/mobile.png) · [Operator guide](docs/operations.md) · [Upgrade notes](CHANGELOG.md)
 
-![Synthetic audit of 12 devices, with two configuration changes, three failed checks and one capture error](docs/fleet-audit.png)
+![Synthetic audit of 12 devices, with two configuration changes, three failed checks and one capture error](docs/desktop.png)
+
+**Windows** · Verify the unsigned portable ZIP against [SHA256SUMS](https://github.com/najeebulhussan/netdevops-config-auditor/releases/latest/download/SHA256SUMS), extract the entire folder and open `NetAudit.exe`. It starts with synthetic data. Select **core-01** and click **Review diff**. The [desktop guide](docs/desktop.md) walks through an encrypted two-device audit using the included files.
+
+**Python desktop** · In a virtual environment inside the checkout, run `python -m pip install ".[desktop,live]"` and launch `net-audit-desktop`. The [CLI](#try-it-offline) remains available without Qt.
 
 ### What needs attention?
 
@@ -36,13 +40,14 @@ python -m pip install .
 net-audit demo
 ```
 
-Open the printed HTML file for a 12-device interactive report with search, platform filters, recent runs, failed controls and filtered CSV export. The demo is isolated from live runs.
+Open the printed HTML file for a [12-device interactive report](docs/fleet-audit.png) with search, platform filters, recent runs, failed controls and filtered CSV export. The demo is isolated from live runs.
 
 On Windows PowerShell, use `.\.venv\Scripts\Activate.ps1` for activation.
 
 Run this smaller example to reproduce a drift finding with a policy violation.
 
 ```sh
+net-audit doctor -i examples/inventory.toml --offline examples/running --policy examples/policy.toml
 net-audit audit -i examples/inventory.toml --offline examples/running --policy examples/policy.toml
 ```
 
@@ -62,6 +67,7 @@ Install the drivers on a trusted controller. Store your inventory, approved base
 python -m pip install ".[live,ansible]"
 net-audit keygen /srv/nca/archive.key
 export NCA_KEY_FILE=/srv/nca/archive.key
+net-audit doctor -i /srv/nca/inventory.toml --live --for-backup -o /srv/nca/runs
 net-audit backup -i /srv/nca/inventory.toml --live -o /srv/nca/runs
 ```
 

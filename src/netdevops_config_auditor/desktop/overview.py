@@ -147,6 +147,9 @@ class Overview(QWidget):
         right.addWidget(self.reason)
         self.control = label("", "muted", True)
         right.addWidget(self.control)
+        self.more = button("View all failed checks", self.show_checks, "list")
+        self.more.hide()
+        right.addWidget(self.more)
         self.detail = label("", "muted", True)
         right.addWidget(self.detail)
         right.addStretch()
@@ -296,6 +299,7 @@ class Overview(QWidget):
             if r
             else "Clear the search or change filters."
         )
+        self.more.setVisible(bool(r and len(r["violations"]) > 3))
         self.control.setText(
             "\n".join(f"{v['severity'].upper()}   {v['id']}" for v in r["violations"][:3])
             if r
@@ -306,6 +310,23 @@ class Overview(QWidget):
             if r
             else ""
         )
+
+    def show_checks(self):
+        if not self.selected:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Failed checks")
+        dialog.resize(640, 440)
+        box = layout(dialog, margin=20)
+        box.addWidget(label(self.selected["name"], "h1"))
+        rules = table(["Severity", "Control ID"])
+        rules.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        for item in self.selected["violations"]:
+            populate(rules, [item["severity"].title(), item["id"]])
+        box.addWidget(rules, 1)
+        box.addLayout(row(None, button("Close", dialog.accept)))
+        dialog.exec()
+        dialog.deleteLater()
 
     def export_csv(self):
         path = QFileDialog.getSaveFileName(

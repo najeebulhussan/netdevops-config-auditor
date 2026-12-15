@@ -3,9 +3,9 @@
 Use Python 3.11 or newer. Run these commands inside an activated virtual environment on a Linux controller.
 
 ```sh
-python -m pip install -e ".[live,ansible,dev]"
-ruff format src tests
-ruff check src tests
+python -m pip install -e ".[live,ansible,desktop,dev]"
+ruff format src tests packaging
+ruff check src tests packaging
 python -m unittest discover -s tests -v
 ansible-playbook -i localhost, ansible/audit.yml -e nca_fail_on_drift=false
 ```
@@ -26,3 +26,14 @@ NCA_BROWSER_TEST=1 python -m unittest discover -s tests -p test_dashboard.py
 ```
 
 The test uses a generated offline fixture and exercises filters, expansion, keyboard input, mobile widths and CSV download. CI runs it on Python 3.12. The package job builds a wheel and source distribution, validates both with Twine and runs the demo from a clean wheel-only environment.
+
+## Desktop and Windows packaging
+
+Desktop tests run using the offscreen Qt platform. Install the desktop extra to exercise the actual widgets, including private review, confirmation and history. On a clean Windows x64 Python 3.12 environment, run the following from the checkout.
+
+```powershell
+python -m pip install ".[desktop,live]" "pyinstaller>=6.12,<7"
+python packaging/build_windows.py
+```
+
+The build script creates an unsigned folder distribution with replaceable shared libraries, third-party notices and synthetic data. It extracts the ZIP to a temporary location and launches the bundled executable with `--self-test`. This loads both SSH drivers, builds the demo, runs an encrypted offline audit and reopens history. The manual release job waits for the Windows and Linux jobs to succeed.

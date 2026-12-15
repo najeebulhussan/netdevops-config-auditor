@@ -33,9 +33,11 @@ jobs:
         run: |
           ruff format --check src tests packaging
           ruff check src tests packaging
-      - name: Prepare an isolated offline browser
+      - name: Install desktop prerequisites and an isolated offline browser
         if: matrix.python == '3.12'
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0
           python -m pip install playwright ".[desktop]"
           python -m playwright install --only-shell chromium
           echo "NCA_BROWSER_TEST=1" >> "$GITHUB_ENV"

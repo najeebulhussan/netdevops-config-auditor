@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 · 15 December 2026
+
+### Desktop and local readiness checks
+
+- Added a [native desktop](docs/desktop.md) with an isolated 12-device demo, inventory editor, job progress, encrypted replay, private diff review, filtered CSV export and recent run history.
+- Added an unsigned Windows x64 ZIP with SSH drivers and synthetic examples. The Windows job extracts and launches the packaged executable offscreen before publishing.
+- Added `net-audit doctor` with structured JSON output, local file checks, driver imports, SSH host entry lookup and notification environment validation.
+- Desktop runs check for inventory changes after operator review. Live desktop collection requires an archive key. SSH and notification jobs prompt for confirmation.
+- CLI-only installs retain the existing command syntax, report schema and archive format. The desktop extra is optional. No migration from 0.2 is required.
+
 ## 0.2.0 · 15 December 2026
 
 ### Upgrade notes

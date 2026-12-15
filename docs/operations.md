@@ -46,6 +46,20 @@ Export writes one plaintext file and refuses to overwrite an existing destinatio
 
 Review each capture against the approved change record. After explicit review, choose an encrypted snapshot as your reference by setting `APPROVED` to its full run directory. Alternatively place reviewed plaintext copies in `/srv/nca/golden/<name>.cfg` on an encrypted volume, then omit `--golden-run`. Give the audit account read-only access to approved files. Missing or invalid baselines cause errors while preserving valid backups.
 
+## Local readiness checks
+
+Use **Check setup** in the [desktop app](desktop.md) or the equivalent `doctor` command before a job. Supply the same trusted input paths, device selectors, notification flags and environment as the planned run. Add `--for-backup` to skip comparison checks.
+
+```sh
+net-audit doctor --live --for-backup -i /srv/nca/inventory.toml -o /srv/nca/runs
+net-audit doctor --live -i /srv/nca/inventory.toml -o /srv/nca/runs \
+  --golden-run "$APPROVED" --policy /srv/nca/policy.toml --notify webhook --json
+```
+
+The command reads local files and settings, checks for SSH host entries and driver availability when live input is selected, and reports missing credential references by name. It does not open SSH sessions, create a run or send test alerts. Use local paths. Network-mounted filesystems can still access their servers.
+
+The JSON fields are `checks`, `errors`, `warnings` and `exit_code`. Errors return 2. Warnings alone return 0, including plaintext replay and approved files that fail policy checks. Review warnings before proceeding. A successful check cannot prove host identity, reachability, permissions on a remote device, free space or alert delivery. Regular CLI jobs can still retain successful backups from the rest of the fleet if a comparison fails.
+
 ## Daily operation
 
 ```sh

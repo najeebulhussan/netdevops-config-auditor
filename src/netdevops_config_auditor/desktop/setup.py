@@ -55,6 +55,10 @@ class Setup(QWidget):
         self.mode = combo(["Audit against baseline", "Backup only"])
         self.source = combo(["Offline files", "Encrypted run", "Live SSH"])
         self.inventory = Picker("Inventory TOML")
+        self.scope = QLineEdit()
+        self.scope.setAccessibleName("Device aliases")
+        self.scope.setPlaceholderText("All devices, or enter comma-separated aliases")
+        self.scope.textChanged.connect(self.reset)
         self.captures = Picker("Directory of device .cfg files", True)
         self.reference = combo(["Golden files", "Encrypted run"])
         self.golden = Picker("Default: golden beside inventory", True)
@@ -89,6 +93,7 @@ class Setup(QWidget):
             ("Job", self.mode),
             ("Source", self.source),
             ("Inventory", self.inventory),
+            ("Devices", self.scope),
             ("Captures", self.captures),
             ("Known hosts", self.known),
             ("Reference", self.reference),
@@ -215,10 +220,14 @@ class Setup(QWidget):
             raise AuditError("Select the capture or run directory.")
         if approved and audit and not golden:
             raise AuditError("Choose an approved encrypted run.")
+        scope = self.scope.text().strip()
+        aliases = [a.strip() for a in scope.split(",")] if scope else None
+        if aliases and (not all(aliases) or len(set(aliases)) != len(aliases)):
+            raise AuditError("Enter distinct aliases separated by commas, with no empty items.")
         return Namespace(
             mode="audit" if audit else "backup",
             inventory=inventory_path,
-            device=None,
+            device=aliases,
             live=source == 2,
             offline=captures if source == 0 else None,
             replay_run=captures if source == 1 else None,

@@ -130,6 +130,18 @@ class DesktopTests(unittest.TestCase):
         with self.assertRaises(AuditError):
             read_run(directory, key)
 
+    def test_explicit_scope_rejects_invalid_alias_and_limits_job(self):
+        self.form.scope.setText("edge-01,")
+        with self.assertRaises(AuditError):
+            self.form.options()
+        self.form.scope.setText("unknown")
+        self.form.run.click()
+        self.assertFalse(self.output.exists())
+        self.form.scope.setText("edge-01")
+        self.form.run.click()
+        self.complete()
+        self.assertEqual([r["name"] for r in self.window.overview.items], ["edge-01"])
+
     def test_invalid_setup_does_not_collect(self):
         self.form.captures.edit.setText(str(self.root))
         self.form.run.click()

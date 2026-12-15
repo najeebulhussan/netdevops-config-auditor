@@ -91,10 +91,14 @@ def build():
         "jnpr.junos",
         "--collect-submodules",
         "napalm",
-        "--copy-metadata",
+        "--collect-data",
+        "netutils",
+        "--collect-submodules",
+        "ncclient",
+        "--recursive-copy-metadata",
         "napalm",
         "--copy-metadata",
-        "netmiko",
+        "netutils",
         "packaging/launch.py",
     ]
     subprocess.run(command, check=True)
