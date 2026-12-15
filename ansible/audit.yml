@@ -13,6 +13,8 @@
     nca_telegram: false
     nca_fail_on_drift: true
     nca_workers: 4
+    nca_remind_hours: 24
+    nca_key_args: "{{ ['--key-file', nca_key_file] if nca_key_file is defined else [] }}"
     nca_timeout: 30
     nca_cli: ["{{ ansible_playbook_python }}", "-m", "netdevops_config_auditor"]
   tasks:
@@ -27,6 +29,9 @@
                             '--output', nca_output, '--workers', nca_workers | string,
                             '--timeout', nca_timeout | string]
                  + (['--live'] if nca_live | bool else ['--offline', nca_captures])
+                 + nca_key_args + ['--remind-hours', nca_remind_hours | string]
+                 + (['--policy', nca_policy] if nca_policy is defined else [])
+                 + (['--golden-run', nca_golden_run] if nca_golden_run is defined else [])
                  + (['--known-hosts', nca_known_hosts] if nca_known_hosts is defined else [])
                  + (['--golden', nca_golden] if nca_golden is defined else [])
                  + (['--notify', 'webhook'] if nca_webhook | bool else [])
@@ -42,7 +47,7 @@
         - name: Verify every file before accepting the result
           ansible.builtin.command:
             expand_argument_vars: false
-            argv: "{{ nca_cli + ['verify', result.directory] }}"
+            argv: "{{ nca_cli + ['verify', result.directory] + nca_key_args }}"
           changed_when: false
 
         - name: Show totals and report location

@@ -4,7 +4,7 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-306998)
 [![License MIT](https://img.shields.io/badge/license-MIT-23896c)](LICENSE)
 
-**Which devices changed since the last approved configuration?** Back up running configs from Cisco IOS and Huawei VRP, compare each device with its golden file, and send one summary per selected channel.
+**Which devices changed since the last approved configuration?** Back up running configs from Cisco IOS and Huawei VRP, compare each device with its golden file, check independent policy rules, and track new, changed and resolved incidents.
 
 A time server changes on one switch. The audit finds the exact line, keeps a private copy of the captured config and gives your scheduler a distinct exit code for drift.
 
@@ -23,15 +23,23 @@ cd netdevops-config-auditor
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install .
-net-audit audit -i examples/inventory.toml --offline examples/running
+net-audit demo
 ```
+
+Open the printed HTML file for a 12-device interactive report with search, platform filters, recent runs, failed controls and filtered CSV export. The demo is isolated from live runs.
 
 On Windows PowerShell, use `.\.venv\Scripts\Activate.ps1` for activation.
 
+Run this smaller example to reproduce a drift finding with a policy violation.
+
+```sh
+net-audit audit -i examples/inventory.toml --offline examples/running --policy examples/policy.toml
+```
+
 ```text
-DEVICE    OS   RESULT       CHANGES
-edge-01   IOS  COMPLIANT    -
-core-02   VRP  DRIFT        +1 -1
+DEVICE    OS   RESULT       INCIDENT   DETAIL
+edge-01   IOS  COMPLIANT    clear      -
+core-02   VRP  DRIFT        new        +1 -1  VRP-TIME-SOURCE
 ```
 
 **Exit code 1 is expected.** The example changes the Huawei NTP server and leaves the Cisco configuration intact. Open `report.html` in the printed run directory. To try a clean comparison, replace `examples/running` with `examples/golden`.
@@ -42,10 +50,12 @@ Install the drivers on a trusted controller. Store your inventory, approved base
 
 ```sh
 python -m pip install ".[live,ansible]"
+net-audit keygen /srv/nca/archive.key
+export NCA_KEY_FILE=/srv/nca/archive.key
 net-audit backup -i /srv/nca/inventory.toml --live -o /srv/nca/runs
 ```
 
-Review the captures before putting approved copies in `/srv/nca/golden/`. The auditor never creates or updates a golden file. Once you have configured the two alert destinations, run a full audit.
+Protect a separate recovery copy of the key. Verify a run with `net-audit verify "$RUN"`. Select an explicitly approved encrypted baseline with `--golden-run "$RUN"` or place reviewed plaintext files in `/srv/nca/golden/` on an encrypted volume. The auditor never creates or updates a golden file. Once you have configured the two alert destinations, run a full audit.
 
 ```sh
 net-audit audit -i /srv/nca/inventory.toml --live -o /srv/nca/runs \
@@ -74,12 +84,12 @@ Every `backup` or `audit` run uses a unique UTC-stamped directory. `--offline DI
 | `checksums.json` | SHA-256 of every other run file for `net-audit verify <run-directory>` |
 
 > [!WARNING]
-> Backups and diffs are plaintext and may contain secrets. Use encrypted, access-controlled storage. Alerts and summary reports omit configuration lines. See [Security](SECURITY.md).
+> Live backups and diffs require a key unless you explicitly opt into plaintext. File replay is plaintext by default. Reports and history contain device aliases and operational metadata. Keep the controller private. Alerts and summary reports omit configuration lines. See [Security](SECURITY.md).
 
 | Exit code | Meaning |
 | --- | --- |
 | `0` | All devices matched, backups completed, or verification passed |
-| `1` | Drift detected with no operational errors |
+| `1` | Drift or policy violations with no operational errors |
 | `2` | Invalid input, device failure, missing baseline, storage failure, verification failure or unsuccessful alert delivery |
 
 Errors take priority over drift. A device can have a successful backup and a missing baseline. Other devices still finish.

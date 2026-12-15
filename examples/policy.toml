@@ -1,0 +1,24 @@
+# Example engineering standards. Review the exact commands for your own fleet.
+[[rules]]
+id = "IOS-TIME-SOURCE"
+platform = "ios"
+severity = "high"
+action = "require"
+match = "exact"
+value = "ntp server 192.0.2.123"
+
+[[rules]]
+id = "VRP-TIME-SOURCE"
+platform = "vrp"
+severity = "high"
+action = "require"
+match = "exact"
+value = "ntp-service unicast-server 192.0.2.123"
+
+[[rules]]
+id = "IOS-DEBUG-LOGGING"
+platform = "ios"
+severity = "medium"
+action = "forbid"
+match = "prefix"
+value = "logging console debugging"

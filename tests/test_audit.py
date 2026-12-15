@@ -141,7 +141,9 @@ class TestAudit(unittest.TestCase):
             patch("netdevops_config_auditor.collect._vrp") as vrp,
         ):
             for reason in ["missing_known_hosts", "missing_credential"]:
-                report, _ = self.invoke(source=["--live", "--known-hosts", str(keyfile)])
+                report, _ = self.invoke(
+                    source=["--live", "--allow-plaintext", "--known-hosts", str(keyfile)]
+                )
                 self.assertEqual([row["error"] for row in report["devices"]], [reason] * 2)
                 keyfile.touch()
             ios.assert_not_called()
