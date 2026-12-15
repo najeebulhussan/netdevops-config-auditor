@@ -1,0 +1,15 @@
+# Reserved documentation addresses. Copy to a private location before editing.
+[[devices]]
+name = "edge-01"
+platform = "ios"
+host = "192.0.2.10"
+username_env = "IOS_USERNAME"
+password_env = "IOS_PASSWORD"
+# enable_env = "IOS_ENABLE"   # Only if the account requires enable mode.
+
+[[devices]]
+name = "core-02"
+platform = "vrp"
+host = "192.0.2.20"
+username_env = "VRP_USERNAME"
+password_env = "VRP_PASSWORD"

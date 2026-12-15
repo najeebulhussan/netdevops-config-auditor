@@ -1,0 +1,61 @@
+---
+- name: Audit running configurations from the Ansible controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    nca_inventory: "{{ playbook_dir }}/../examples/inventory.toml"
+    nca_captures: "{{ playbook_dir }}/../examples/running"
+    nca_output: "{{ playbook_dir }}/../runs"
+    nca_live: false
+    nca_webhook: false
+    nca_telegram: false
+    nca_fail_on_drift: true
+    nca_workers: 4
+    nca_timeout: 30
+    nca_cli: ["{{ ansible_playbook_python }}", "-m", "netdevops_config_auditor"]
+  tasks:
+    - name: Collect, verify and enforce the audit policy
+      when: not ansible_check_mode
+      block:
+        - name: Run one fleet audit with optional summary alerts
+          ansible.builtin.command:
+            expand_argument_vars: false
+            argv: >-
+              {{ nca_cli + ['audit', '--json', '--inventory', nca_inventory,
+                            '--output', nca_output, '--workers', nca_workers | string,
+                            '--timeout', nca_timeout | string]
+                 + (['--live'] if nca_live | bool else ['--offline', nca_captures])
+                 + (['--known-hosts', nca_known_hosts] if nca_known_hosts is defined else [])
+                 + (['--golden', nca_golden] if nca_golden is defined else [])
+                 + (['--notify', 'webhook'] if nca_webhook | bool else [])
+                 + (['--notify', 'telegram'] if nca_telegram | bool else []) }}
+          register: audit
+          changed_when: audit.stdout | length > 0
+          failed_when: audit.rc not in [0, 1, 2] or audit.stdout | length == 0
+
+        - name: Read the summary
+          ansible.builtin.set_fact:
+            result: "{{ audit.stdout | from_json }}"
+
+        - name: Verify every file before accepting the result
+          ansible.builtin.command:
+            expand_argument_vars: false
+            argv: "{{ nca_cli + ['verify', result.directory] }}"
+          changed_when: false
+
+        - name: Show totals and report location
+          ansible.builtin.debug:
+            msg:
+              - "{{ result.counts }}"
+              - "{{ result.notifications }}"
+              - "{{ result.directory }}/report.html"
+
+        - name: Fail on collection or delivery errors and enforce the drift policy
+          ansible.builtin.assert:
+            that:
+              - audit.rc != 2
+              - audit.rc == 0 or not (nca_fail_on_drift | bool)
+            fail_msg: "Audit policy failed. Inspect {{ result.directory }}/report.json"
+            quiet: true

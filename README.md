@@ -1,0 +1,95 @@
+# NetDevOps Config Auditor
+
+[![CI](https://github.com/najeebulhussan/netdevops-config-auditor/actions/workflows/ci.yml/badge.svg)](https://github.com/najeebulhussan/netdevops-config-auditor/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-306998)
+[![License MIT](https://img.shields.io/badge/license-MIT-23896c)](LICENSE)
+
+**Which devices changed since the last approved configuration?** Back up running configs from Cisco IOS and Huawei VRP, compare each device with its golden file, and send one summary per selected channel.
+
+A time server changes on one switch. The audit finds the exact line, keeps a private copy of the captured config and gives your scheduler a distinct exit code for drift.
+
+```diff
+-ntp-service unicast-server 192.0.2.123
++ntp-service unicast-server 192.0.2.124
+```
+
+## Try it offline
+
+Python 3.11 or newer is enough for the demo. No credentials, SSH sessions or notifications are involved.
+
+```sh
+git clone https://github.com/najeebulhussan/netdevops-config-auditor.git
+cd netdevops-config-auditor
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+net-audit audit -i examples/inventory.toml --offline examples/running
+```
+
+On Windows PowerShell, use `.\.venv\Scripts\Activate.ps1` for activation.
+
+```text
+DEVICE    OS   RESULT       CHANGES
+edge-01   IOS  COMPLIANT    -
+core-02   VRP  DRIFT        +1 -1
+```
+
+**Exit code 1 is expected.** The example changes the Huawei NTP server and leaves the Cisco configuration intact. Open `report.html` in the printed run directory. To try a clean comparison, replace `examples/running` with `examples/golden`.
+
+## Collect from the network
+
+Install the drivers on a trusted controller. Store your inventory, approved baselines and backups outside this checkout. Follow the [setup and first backup guide](docs/operations.md) to configure credentials, host keys and device permissions.
+
+```sh
+python -m pip install ".[live,ansible]"
+net-audit backup -i /srv/nca/inventory.toml --live -o /srv/nca/runs
+```
+
+Review the captures before putting approved copies in `/srv/nca/golden/`. The auditor never creates or updates a golden file. Once you have configured the two alert destinations, run a full audit.
+
+```sh
+net-audit audit -i /srv/nca/inventory.toml --live -o /srv/nca/runs \
+  --notify webhook --notify telegram --json
+```
+
+| Component | Responsibility |
+| --- | --- |
+| Cisco IOS · NAPALM | Read `get_config(retrieve="running")` over SSH with optional enable mode |
+| Huawei VRP · Netmiko | Run `display current-configuration` in user view and decline interactive login prompts |
+| Python CLI | Validate captures, preserve line order, compare baselines, archive results and send alerts |
+| [Ansible playbook](ansible/audit.yml) | Run a fleet audit on the controller, verify files and enforce a drift policy |
+
+No remediation commands are included. Test the account and firmware on a lab device first. The test suite uses simulated SSH sessions.
+
+## Read the results
+
+Every `backup` or `audit` run uses a unique UTC-stamped directory. `--offline DIR` reads saved files. `--live` enables SSH. You must choose one source.
+
+| File | Contents |
+| --- | --- |
+| `backups/<device>.cfg` | Validated text returned by the driver or replayed from disk |
+| `diffs/<device>.diff` | Unified diff from the golden file to the current config, only for changed devices |
+| `report.html` | Standalone fleet summary for operators |
+| `report.json` | Device status, counts, baseline hashes, alert outcomes and exit code |
+| `checksums.json` | SHA-256 of every other run file for `net-audit verify <run-directory>` |
+
+> [!WARNING]
+> Backups and diffs are plaintext and may contain secrets. Use encrypted, access-controlled storage. Alerts and summary reports omit configuration lines. See [Security](SECURITY.md).
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | All devices matched, backups completed, or verification passed |
+| `1` | Drift detected with no operational errors |
+| `2` | Invalid input, device failure, missing baseline, storage failure, verification failure or unsuccessful alert delivery |
+
+Errors take priority over drift. A device can have a successful backup and a missing baseline. Other devices still finish.
+
+## Automate the check
+
+The [Ansible playbook](ansible/audit.yml) defaults to the offline demo and fails on drift. For a rehearsal that accepts the example change, use the following on a Linux controller.
+
+```sh
+ansible-playbook -i localhost, ansible/audit.yml -e nca_fail_on_drift=false
+```
+
+[Live operation and scheduling](docs/operations.md) · [Alert payloads](docs/operations.md#notifications) · [Tests and contributions](CONTRIBUTING.md) · [MIT license](LICENSE)

@@ -1,0 +1,6 @@
+include SECURITY.md CONTRIBUTING.md
+recursive-include ansible *.yml
+recursive-include docs *.md
+include examples/inventory.toml
+include examples/golden/core-02.cfg examples/golden/edge-01.cfg
+include examples/running/core-02.cfg examples/running/edge-01.cfg
